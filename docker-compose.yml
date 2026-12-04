@@ -47,7 +47,7 @@ services:
       KAFKA_BOOTSTRAP_SERVER: kafka:29092
     volumes:
       - ./scripts:/scripts:ro
-    entrypoint: ["/bin/bash", "/scripts/init_kafka_topics.sh"]
+    entrypoint: ["/bin/sh", "/scripts/init_kafka_topics.sh"]
     restart: "no"
     networks:
       - aegis-net

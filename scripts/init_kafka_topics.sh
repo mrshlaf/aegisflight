@@ -1,9 +1,9 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
 BOOTSTRAP_SERVER="${KAFKA_BOOTSTRAP_SERVER:-kafka:29092}"
 
-if command -v /opt/kafka/bin/kafka-topics.sh >/dev/null 2>&1; then
+if [ -x /opt/kafka/bin/kafka-topics.sh ]; then
   KAFKA_TOPICS_BIN="/opt/kafka/bin/kafka-topics.sh"
 elif command -v kafka-topics.sh >/dev/null 2>&1; then
   KAFKA_TOPICS_BIN="kafka-topics.sh"
@@ -13,7 +13,8 @@ else
 fi
 
 echo "Waiting for Kafka broker at ${BOOTSTRAP_SERVER}..."
-for attempt in $(seq 1 30); do
+attempt=1
+while [ "${attempt}" -le 30 ]; do
   if "${KAFKA_TOPICS_BIN}" --bootstrap-server "${BOOTSTRAP_SERVER}" --list >/dev/null 2>&1; then
     echo "Kafka broker is reachable."
     break
@@ -22,13 +23,14 @@ for attempt in $(seq 1 30); do
     echo "ERROR: Kafka broker at ${BOOTSTRAP_SERVER} did not become ready in time." >&2
     exit 1
   fi
+  attempt=$((attempt + 1))
   sleep 2
 done
 
 create_topic() {
-  local topic="$1"
-  local partitions="$2"
-  local retention_ms="$3"
+  topic="$1"
+  partitions="$2"
+  retention_ms="$3"
 
   echo "Ensuring topic '${topic}' (partitions=${partitions}, retention.ms=${retention_ms})..."
   "${KAFKA_TOPICS_BIN}" \

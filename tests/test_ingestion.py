@@ -94,9 +94,11 @@ def test_docker_compose_and_kafka_init_contracts() -> None:
     assert "zookeeper" not in services
     assert "profiles" not in services["dashboard"]
 
+    assert 'entrypoint: ["/bin/sh", "/scripts/init_kafka_topics.sh"]' in (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     init_bytes = (REPO_ROOT / "scripts" / "init_kafka_topics.sh").read_bytes()
     assert b"\r\n" not in init_bytes
     init_text = init_bytes.decode("utf-8")
+    assert init_text.startswith("#!/bin/sh\n")
     assert "--if-not-exists" in init_text
     assert 'create_topic "flight-telemetry" 6 604800000' in init_text
     assert 'create_topic "airport-weather" 1 604800000' in init_text
