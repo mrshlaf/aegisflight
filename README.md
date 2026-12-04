@@ -25,10 +25,10 @@ AegisFlight is an end-to-end **5-layer Big Data platform (Geospatial Lambda Arch
 
 ```mermaid
 flowchart LR
-    S1["OpenSky Live ADS-B API"] --> I1["Python Async Collector"]
+    S1["OpenSky Live ADS-B API"] --> I1["Python Ingestion Collectors"]
     S2["Open-Meteo Weather API"] --> I1
     I1 -->|"6 Partitions (key: icao24)"| K1["Apache Kafka KRaft: flight-telemetry"]
-    I1 --> K2["Apache Kafka KRaft: airport-weather"]
+    I1 -->|"1 Partition (key: hub_code)"| K2["Apache Kafka KRaft: airport-weather"]
     K1 --> SP1["Spark Structured Streaming"]
     K2 --> SP1
     SP1 -->|"Malformed Events"| DLQ["Kafka DLQ: flight-dlq"]
@@ -43,52 +43,90 @@ flowchart LR
 
 ### Target Airspace
 - **Bounding Box:** Indonesia & Southeast Asia (`lamin=-11.0, lomin=95.0, lamax=8.0, lomax=141.0`)
-- **Primary Hub Airports:** `CGK` (Jakarta), `SIN` (Singapore), `KUL` (Kuala Lumpur), `DPS` (Bali), `SUB` (Surabaya)
+- **Primary Hub Airports (`config/hubs.json`):** `CGK` (Jakarta), `SIN` (Singapore), `KUL` (Kuala Lumpur), `DPS` (Bali), `SUB` (Surabaya) — each with `80 km` approach geofence radius.
 
 ---
 
-## Core Engineering Highlights
+## Quick Start
 
-- **Kafka Partitioning & Replay:** 6 partitions keyed by `icao24` to preserve per-aircraft trajectory ordering with 7-day retention.
-- **Anti-Hotspot HBase Row Key:** `<sha1_2(icao24)>#<icao24>#<MAX_LONG - epoch_ms>` for uniform RegionServer write distribution and sub-10 ms latest-trajectory lookup.
-- **Columnar Partition Pruning:** Parquet partitioned by `tgl` and `region` with Snappy compression and Broadcast Join for hub metadata.
-- **Fault-Tolerant Streaming:** Stateful geofencing & holding-pattern detection protected by `withWatermark("event_time", "2 minutes")` and `checkpointLocation`.
-- **4-Level Analytics (Up to Prescriptive):** Descriptive density → Diagnostic weather correlation → Predictive congestion risk (Spark MLlib) → **Prescriptive Runway/Slot Priority Advisor**.
+### 1. Environment & Python Dependencies
+```bash
+cp .env.example .env
+pip install -r requirements.txt
+```
+
+### 2. Build Replay Seed (Live OpenSky + Open-Meteo Snapshot → ≥200k Rows)
+```bash
+python scripts/build_replay_seed.py
+```
+
+### 3. Option A — Full Docker Stack (Kafka KRaft, Spark, HBase, Dashboard)
+```bash
+docker compose up -d
+python scripts/healthcheck.py --stack
+```
+Start live ingestion & stress replay against Kafka:
+```bash
+python -m ingestion.opensky_producer --interval 10
+python -m ingestion.weather_producer --interval 300
+python -m ingestion.replay_producer --rate 100     # 1x stress test
+python -m ingestion.replay_producer --rate 1000    # 10x stress test
+```
+
+### 4. Option B — Local Dry-Run & Verification (No Docker Required)
+Every producer supports `--local-sink` (writes validated JSONL to `data/local_sink/<topic>.jsonl`):
+```bash
+python scripts/healthcheck.py --local
+python -m ingestion.opensky_producer --once --local-sink
+python -m ingestion.weather_producer --once --local-sink
+python -m ingestion.replay_producer --rate 1000 --max-events 2000 --local-sink
+pytest -v tests/test_ingestion.py
+```
 
 ---
 
 ## Repository Structure
 
 ```text
-aegisflight/
+AegisFlight/
 ├── README.md
+├── docker-compose.yml              # 7-service stack (Kafka KRaft, Spark, HBase, Dashboard)
+├── requirements.txt
 ├── .env.example
 ├── .gitignore
+├── config/
+│   └── hubs.json                   # 5 SEA hub metadata & bounding box
+├── scripts/
+│   ├── init_kafka_topics.sh        # Idempotent 3-topic Kafka initializer (LF)
+│   ├── build_replay_seed.py        # Live API snapshot + >=200k row replay seed builder
+│   └── healthcheck.py              # --local config audit & --stack TCP endpoint checks
 ├── docs/
-│   ├── PRD.md                    # Complete Product Requirements Document
-│   └── screenshots/              # Pipeline, Spark UI, HBase, and 3D Radar captures
-├── ingestion/                    # OpenSky & Open-Meteo async Kafka producers + DLQ schema
-├── processing/                   # Spark Structured Streaming, Spark SQL ETL & MLlib pipeline
-├── storage/                      # HBase DDL scripts & Parquet/Hive table definitions
-├── serving/                      # Read-only repository layer (HBase + Gold Parquet/SQLite)
-├── dashboard/                    # Streamlit + PyDeck 3D interactive radar & prescriptive panel
-├── benchmarks/                   # 3x median benchmarks (CSV vs Parquet, 1x vs 10x, checkpoint)
-└── tests/                        # Unit tests for geofencing, row keys, and prescriptive rules
+│   ├── PRD.md                      # Complete Product Requirements Document (v2.0)
+│   ├── JOBDESK_KELOMPOK_9.md       # Detailed RACI, module ownership & 7-day sprint plan
+│   └── screenshots/                # Pipeline, Spark UI, HBase, and 3D Radar captures
+├── ingestion/
+│   ├── common.py                   # Config loader, HTTP retry, validation, Kafka/local-sink
+│   ├── opensky_producer.py         # Live OpenSky ADS-B poller + auto replay_fallback
+│   ├── weather_producer.py         # Open-Meteo 5-hub poller + weather_severity_idx
+│   └── replay_producer.py          # Controlled-rate replay stress generator (1x / 10x)
+├── processing/                     # Spark Structured Streaming, Spark SQL ETL & MLlib
+├── storage/                        # HBase DDL scripts & Parquet/Hive definitions
+├── serving/                        # Read-only repository layer (HBase + Gold snapshots)
+├── dashboard/                      # Streamlit + PyDeck 3D radar & prescriptive panel
+├── benchmarks/                     # Fair median benchmarks (CSV vs Parquet, 1x vs 10x)
+└── tests/
+    └── test_ingestion.py           # Unit & schema contract tests for ingestion & infra
 ```
-
----
-
-## Documentation
-
-- Full Product Requirements & Architecture Specification: [docs/PRD.md](docs/PRD.md)
 
 ---
 
 ## Team — Group 9 (Computer Engineering, Universitas Indonesia)
 
-- **Marshal Aufa Diliyana** (`2406346913`)
-- **Nicholas Edmund Tanaka** (`2406352986`)
-- **Tubagus Dafa Izza Fariz** (`2406350122`)
-- **David Alexander** (`2406351592`)
+| Member | NPM | Role & Ownership |
+| :--- | :--- | :--- |
+| **Marshal Aufa Diliyana** | `2406346913` | Project Lead, Docker Infra, Kafka KRaft & Ingestion (`ingestion/`, `config/`, `scripts/`) |
+| **Nicholas Edmund Tanaka** | `2406352986` | Spark Structured Streaming, DLQ, Geofencing & Polyglot Storage (`processing/streaming/`, `storage/`) |
+| **Tubagus Dafa Izza Fariz** | `2406350122` | Batch Analytics, Spark MLlib, Prescriptive Engine & Benchmarks (`processing/batch/`, `benchmarks/`) |
+| **David Alexander** | `2406351592` | Serving Layer, 3D PyDeck Dashboard, Final Report & Demo (`serving/`, `dashboard/`, `docs/`) |
 
 *Course: Teknologi Big Data (`ENCE607044`), Department of Electrical Engineering, Faculty of Engineering, Universitas Indonesia (2026).*

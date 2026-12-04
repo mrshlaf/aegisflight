@@ -1,0 +1,70 @@
+{
+  "metadata": {
+    "region": "Southeast Asia",
+    "approach_radius_km": 80.0,
+    "inner_terminal_radius_km": 30.0
+  },
+  "bounding_box": {
+    "lamin": -11.0,
+    "lomin": 95.0,
+    "lamax": 8.0,
+    "lomax": 141.0
+  },
+  "hubs": [
+    {
+      "hub_code": "CGK",
+      "iata": "CGK",
+      "icao": "WIII",
+      "name": "Soekarno-Hatta International Airport",
+      "country": "Indonesia",
+      "latitude": -6.125556,
+      "longitude": 106.655833,
+      "approach_radius_km": 80.0,
+      "inner_terminal_radius_km": 30.0
+    },
+    {
+      "hub_code": "SIN",
+      "iata": "SIN",
+      "icao": "WSSS",
+      "name": "Singapore Changi Airport",
+      "country": "Singapura",
+      "latitude": 1.350189,
+      "longitude": 103.994433,
+      "approach_radius_km": 80.0,
+      "inner_terminal_radius_km": 30.0
+    },
+    {
+      "hub_code": "KUL",
+      "iata": "KUL",
+      "icao": "WMKK",
+      "name": "Kuala Lumpur International Airport",
+      "country": "Malaysia",
+      "latitude": 2.745578,
+      "longitude": 101.709917,
+      "approach_radius_km": 80.0,
+      "inner_terminal_radius_km": 30.0
+    },
+    {
+      "hub_code": "DPS",
+      "iata": "DPS",
+      "icao": "WADD",
+      "name": "I Gusti Ngurah Rai International Airport",
+      "country": "Indonesia",
+      "latitude": -8.748169,
+      "longitude": 115.167172,
+      "approach_radius_km": 80.0,
+      "inner_terminal_radius_km": 30.0
+    },
+    {
+      "hub_code": "SUB",
+      "iata": "SUB",
+      "icao": "WARR",
+      "name": "Juanda International Airport",
+      "country": "Indonesia",
+      "latitude": -7.379831,
+      "longitude": 112.786858,
+      "approach_radius_km": 80.0,
+      "inner_terminal_radius_km": 30.0
+    }
+  ]
+}

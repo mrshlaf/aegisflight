@@ -1,0 +1,174 @@
+services:
+  kafka:
+    image: apache/kafka:4.0.0
+    container_name: aegis-kafka
+    ports:
+      - "9092:9092"
+      - "9094:9094"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:29092,CONTROLLER://:9094,EXTERNAL://:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9094
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 1
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:29092 --list >/dev/null 2>&1"
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 25s
+    mem_limit: 1536m
+    restart: unless-stopped
+    networks:
+      - aegis-net
+
+  kafka-init:
+    image: apache/kafka:4.0.0
+    container_name: aegis-kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_BOOTSTRAP_SERVER: kafka:29092
+    volumes:
+      - ./scripts:/scripts:ro
+    entrypoint: ["/bin/bash", "/scripts/init_kafka_topics.sh"]
+    restart: "no"
+    networks:
+      - aegis-net
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: aegis-kafka-ui
+    ports:
+      - "8080:8080"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_CLUSTERS_0_NAME: aegisflight-local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      DYNAMIC_CONFIG_ENABLED: "true"
+    mem_limit: 512m
+    restart: unless-stopped
+    networks:
+      - aegis-net
+
+  spark-master:
+    image: apache/spark:3.5.3
+    container_name: aegis-spark-master
+    ports:
+      - "7077:7077"
+      - "8081:8080"
+    command:
+      [
+        "/opt/spark/bin/spark-class",
+        "org.apache.spark.deploy.master.Master",
+        "--host",
+        "spark-master",
+        "--port",
+        "7077",
+        "--webui-port",
+        "8080"
+      ]
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+    volumes:
+      - .:/app
+    working_dir: /app
+    mem_limit: 1536m
+    restart: unless-stopped
+    networks:
+      - aegis-net
+
+  spark-worker:
+    image: apache/spark:3.5.3
+    container_name: aegis-spark-worker
+    ports:
+      - "8082:8082"
+    command:
+      [
+        "/opt/spark/bin/spark-class",
+        "org.apache.spark.deploy.worker.Worker",
+        "spark://spark-master:7077",
+        "--webui-port",
+        "8082",
+        "--memory",
+        "2g",
+        "--cores",
+        "2"
+      ]
+    depends_on:
+      spark-master:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+    volumes:
+      - .:/app
+    working_dir: /app
+    mem_limit: 2560m
+    restart: unless-stopped
+    networks:
+      - aegis-net
+
+  hbase:
+    image: harisekhon/hbase:latest
+    container_name: aegis-hbase
+    hostname: hbase
+    ports:
+      - "16010:16010"
+      - "9090:9090"
+    volumes:
+      - hbase_data:/hbase-data
+    mem_limit: 1536m
+    restart: unless-stopped
+    networks:
+      - aegis-net
+
+  dashboard:
+    image: python:3.12-slim
+    container_name: aegis-dashboard
+    ports:
+      - "8501:8501"
+    working_dir: /app
+    volumes:
+      - .:/app
+    environment:
+      HBASE_HOST: hbase
+      HBASE_PORT: "9090"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    command:
+      [
+        "sh",
+        "-c",
+        "if [ -f dashboard/app.py ]; then pip install --no-cache-dir -r requirements.txt streamlit pydeck pyarrow pandas && streamlit run dashboard/app.py --server.port=8501 --server.address=0.0.0.0; else echo 'dashboard/app.py not found yet; container idle' && tail -f /dev/null; fi"
+      ]
+    mem_limit: 1024m
+    restart: unless-stopped
+    networks:
+      - aegis-net
+
+volumes:
+  kafka_data:
+  hbase_data:
+
+networks:
+  aegis-net:
+    driver: bridge
