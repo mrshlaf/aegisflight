@@ -1,0 +1,40 @@
+# Compose override that adds the long-running Spark Structured Streaming driver.
+# Paths are relative to the project directory (the folder of the first -f file).
+#
+#   docker compose -f docker-compose.yml -f processing/streaming/docker-compose.streaming.yml up -d
+#   docker compose -f docker-compose.yml -f processing/streaming/docker-compose.streaming.yml logs -f spark-streaming
+#   docker restart aegis-spark-streaming      # NFR-03 fault-tolerance test (resumes from checkpoints/)
+services:
+  spark-streaming:
+    image: apache/spark:3.5.3
+    container_name: aegis-spark-streaming
+    hostname: spark-streaming
+    depends_on:
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      hbase:
+        condition: service_started
+    working_dir: /app
+    volumes:
+      - .:/app
+    ports:
+      - "4040:4040" # Spark UI of the streaming driver (Structured Streaming tab)
+    environment:
+      HOME: /tmp
+      SPARK_MASTER_URL: ${STREAM_SPARK_MASTER_URL:-local[2]}
+      KAFKA_INTERNAL_BOOTSTRAP_SERVERS: kafka:29092
+      STREAM_STARTING_OFFSETS: ${STREAM_STARTING_OFFSETS:-latest}
+      STREAM_TRIGGER_SECONDS: ${STREAM_TRIGGER_SECONDS:-10}
+      HBASE_HOST: hbase
+      HBASE_PORT: "9090"
+      HBASE_BACKEND: ${HBASE_BACKEND:-auto}
+      PARQUET_BASE_PATH: data/silver/telemetry
+      GOLD_BASE_PATH: data/gold
+      CHECKPOINT_PATH: checkpoints/aegisflight
+    command: ["sh", "/app/processing/streaming/run_stream_job.sh"]
+    mem_limit: 1536m
+    restart: unless-stopped
+    networks:
+      - aegis-net

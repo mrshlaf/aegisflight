@@ -1,0 +1,4 @@
+# Extra Python deps for the speed layer (the Spark image already ships pyspark 3.5.3).
+# Installed automatically by run_stream_job.sh inside the container; listed here for local runs/tests.
+pyspark==3.5.3
+happybase>=1.2.0   # HBase Thrift client (optional: falls back to the SQLite row-key mirror)
