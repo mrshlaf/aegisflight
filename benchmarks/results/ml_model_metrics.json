@@ -1,0 +1,161 @@
+{
+  "trained_at": "2026-12-05T10:46:49Z",
+  "selected_model": "congestion_rf_v1",
+  "selected_algorithm": "random_forest",
+  "selection_rule": "highest PR-AUC on the validation slice (last 20% of the training period)",
+  "model_paths": {
+    "random_forest": "models/congestion_rf_v1",
+    "gbt": "models/congestion_gbt_v1"
+  },
+  "feature_columns": [
+    "active_aircraft_80km",
+    "holding_count",
+    "rapid_descent_count",
+    "inbound_aircraft_250km",
+    "avg_altitude_m",
+    "avg_velocity_ms",
+    "active_avg_15m",
+    "holding_max_15m",
+    "active_delta_10m",
+    "holding_delta_10m",
+    "inbound_delta_10m",
+    "precipitation_mm",
+    "wind_gusts_kmh",
+    "visibility_m",
+    "pressure_idx",
+    "recent_peak_pressure_30m",
+    "hub_idx"
+  ],
+  "label": {
+    "column": "label_congested_60m",
+    "definition": "max pressure_idx over [t+30, t+60] min >= 0.4",
+    "pressure_idx": "(0.30*T_norm + 0.30*H_norm + 0.20*W_idx) / 0.80  (PRD 9.4 without the ML term)"
+  },
+  "decision_threshold": 0.5,
+  "data": {
+    "labelled_period": [
+      "2026-12-05T09:52:00Z",
+      "2026-12-05T23:39:00Z"
+    ],
+    "train_period": [
+      "2026-12-05T09:52:00Z",
+      "2026-12-05T18:30:54Z"
+    ],
+    "test_period": [
+      "2026-12-05T19:30:54Z",
+      "2026-12-05T23:39:00Z"
+    ],
+    "purge_minutes": 60,
+    "train_rows": 2595,
+    "train_positive": 375,
+    "test_rows": 1245,
+    "test_positive": 281
+  },
+  "validation": {
+    "random_forest": {
+      "pr_auc": 1.0,
+      "roc_auc": 1.0,
+      "f1": 0.8161,
+      "precision": 1.0,
+      "recall": 0.6893,
+      "confusion_matrix": {
+        "tp": 71,
+        "fp": 0,
+        "fn": 32,
+        "tn": 412
+      }
+    },
+    "gbt": {
+      "pr_auc": 0.8476,
+      "roc_auc": 0.8308,
+      "f1": 0.6225,
+      "precision": 0.9792,
+      "recall": 0.4563,
+      "confusion_matrix": {
+        "tp": 47,
+        "fp": 1,
+        "fn": 56,
+        "tn": 411
+      }
+    }
+  },
+  "test": {
+    "random_forest": {
+      "pr_auc": 0.9684,
+      "roc_auc": 0.9857,
+      "f1": 0.8915,
+      "precision": 1.0,
+      "recall": 0.8043,
+      "confusion_matrix": {
+        "tp": 226,
+        "fp": 0,
+        "fn": 55,
+        "tn": 964
+      }
+    },
+    "gbt": {
+      "pr_auc": 0.9644,
+      "roc_auc": 0.9756,
+      "f1": 0.8959,
+      "precision": 1.0,
+      "recall": 0.8114,
+      "confusion_matrix": {
+        "tp": 228,
+        "fp": 0,
+        "fn": 53,
+        "tn": 964
+      }
+    }
+  },
+  "baselines_test": {
+    "persistence_current_pressure": {
+      "pr_auc": 0.8652,
+      "roc_auc": 0.9433,
+      "f1": 0.392,
+      "precision": 0.9718,
+      "recall": 0.2456,
+      "confusion_matrix": {
+        "tp": 69,
+        "fp": 2,
+        "fn": 212,
+        "tn": 962
+      }
+    },
+    "persistence_recent_peak_pressure": {
+      "pr_auc": 0.9702,
+      "roc_auc": 0.9885,
+      "f1": 0.8861,
+      "precision": 0.8861,
+      "recall": 0.8861,
+      "confusion_matrix": {
+        "tp": 249,
+        "fp": 32,
+        "fn": 32,
+        "tn": 932
+      }
+    },
+    "no_skill": {
+      "pr_auc": 0.2257,
+      "f1_always_positive": 0.3683
+    }
+  },
+  "feature_importances": {
+    "hub_idx": 0.2851,
+    "wind_gusts_kmh": 0.1532,
+    "recent_peak_pressure_30m": 0.1458,
+    "holding_max_15m": 0.1131,
+    "active_avg_15m": 0.0804,
+    "visibility_m": 0.0693,
+    "precipitation_mm": 0.0503,
+    "pressure_idx": 0.0321,
+    "inbound_aircraft_250km": 0.0201,
+    "avg_altitude_m": 0.0164,
+    "holding_count": 0.0106,
+    "active_aircraft_80km": 0.0096,
+    "avg_velocity_ms": 0.0052,
+    "active_delta_10m": 0.0032,
+    "holding_delta_10m": 0.003,
+    "inbound_delta_10m": 0.0026,
+    "rapid_descent_count": 0.0
+  }
+}

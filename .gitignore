@@ -22,11 +22,14 @@ data/bronze/
 data/silver/
 data/gold/
 data/replay_seed/
+data/replay_seed_batch/
 data/local_sink/
 *.parquet
 *.orc
 *.sqlite3
 *.db
+models/
+benchmarks/data/
 
 # Presentation / Design Scratch Assets
 assets_minimal_blue/

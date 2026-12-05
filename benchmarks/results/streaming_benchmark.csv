@@ -1,0 +1,3 @@
+label,target_rate_eps,duration_s,events_sent,achieved_rate_eps,rows_processed,batches,avg_rows_per_batch,batch_duration_mean_s,batch_duration_median_s,batch_duration_p95_s,batch_duration_max_s,e2e_latency_avg_ms,e2e_latency_p95_max_ms,peak_consumer_lag,drain_time_s
+1x,100.0,180.0,18000,99.6,18000,19,947.4,1.789,1.598,4.001,4.001,6957,13887,1175,10.0
+10x,1000.0,180.0,180000,996.2,180000,19,9473.7,2.448,2.264,4.817,4.817,7439,14557,11650,8.0

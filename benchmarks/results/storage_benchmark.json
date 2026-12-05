@@ -1,0 +1,125 @@
+{
+  "benchmark": "storage_format",
+  "generated_at": "2026-12-05T10:08:31Z",
+  "spark_version": "3.5.3",
+  "spark_master": "local[*]",
+  "runs_per_query": 3,
+  "warmup_runs": 1,
+  "telemetry_rows": 1000000,
+  "weather_rows": 305,
+  "size_mb": {
+    "csv": {
+      "telemetry": 151.85,
+      "weather": 0.02
+    },
+    "parquet": {
+      "telemetry": 37.4,
+      "weather": 0.03
+    },
+    "parquet_partitioned": {
+      "telemetry": 35.98,
+      "weather": 0.03
+    }
+  },
+  "results": [
+    {
+      "query": "Q1_density_per_hub",
+      "format": "csv",
+      "runs_s": [
+        0.3742,
+        0.25,
+        0.2579
+      ],
+      "median_s": 0.2579,
+      "speedup_vs_csv": 1.0
+    },
+    {
+      "query": "Q1_density_per_hub",
+      "format": "parquet",
+      "runs_s": [
+        0.1404,
+        0.0984,
+        0.0904
+      ],
+      "median_s": 0.0984,
+      "speedup_vs_csv": 2.62
+    },
+    {
+      "query": "Q1_density_per_hub",
+      "format": "parquet_partitioned",
+      "runs_s": [
+        0.1214,
+        0.0891,
+        0.1013
+      ],
+      "median_s": 0.1013,
+      "speedup_vs_csv": 2.55
+    },
+    {
+      "query": "Q2_join_telemetry_weather",
+      "format": "csv",
+      "runs_s": [
+        0.4592,
+        0.3066,
+        0.2817
+      ],
+      "median_s": 0.3066,
+      "speedup_vs_csv": 1.0
+    },
+    {
+      "query": "Q2_join_telemetry_weather",
+      "format": "parquet",
+      "runs_s": [
+        0.1601,
+        0.1805,
+        0.1478
+      ],
+      "median_s": 0.1601,
+      "speedup_vs_csv": 1.92
+    },
+    {
+      "query": "Q2_join_telemetry_weather",
+      "format": "parquet_partitioned",
+      "runs_s": [
+        0.1231,
+        0.1133,
+        0.1004
+      ],
+      "median_s": 0.1133,
+      "speedup_vs_csv": 2.71
+    },
+    {
+      "query": "Q3_filter_CGK_2026-12-05",
+      "format": "csv",
+      "runs_s": [
+        0.2819,
+        0.2294,
+        0.2177
+      ],
+      "median_s": 0.2294,
+      "speedup_vs_csv": 1.0
+    },
+    {
+      "query": "Q3_filter_CGK_2026-12-05",
+      "format": "parquet",
+      "runs_s": [
+        0.1003,
+        0.0989,
+        0.0898
+      ],
+      "median_s": 0.0989,
+      "speedup_vs_csv": 2.32
+    },
+    {
+      "query": "Q3_filter_CGK_2026-12-05",
+      "format": "parquet_partitioned",
+      "runs_s": [
+        0.0429,
+        0.0415,
+        0.0483
+      ],
+      "median_s": 0.0429,
+      "speedup_vs_csv": 5.35
+    }
+  ]
+}

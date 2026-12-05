@@ -1,0 +1,44 @@
+{
+  "benchmark": "fault_tolerance",
+  "generated_at": "2026-12-05T10:44:58Z",
+  "events_expected": 10000,
+  "events_sent": 10000,
+  "silver": {
+    "rows": 10000,
+    "distinct_keys": 10000,
+    "duplicates": 0
+  },
+  "recovery_s": 32.0,
+  "restore_log": [
+    "2026-12-05 10:44:46,790 | INFO | aegisflight.stream | Batch 3: restored driver state from snapshot 2"
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-05T10:44:02Z",
+      "event": "replay_started",
+      "events": 10000,
+      "rate_eps": 250.0
+    },
+    {
+      "at": "2026-12-05T10:44:22Z",
+      "event": "spark_killed",
+      "committed_events": 4416,
+      "sent_events": 5064
+    },
+    {
+      "at": "2026-12-05T10:44:42Z",
+      "event": "replay_finished",
+      "sent_events": 10000
+    },
+    {
+      "at": "2026-12-05T10:44:48Z",
+      "event": "spark_restarted"
+    },
+    {
+      "at": "2026-12-05T10:44:54Z",
+      "event": "backlog_drained",
+      "recovery_s": 32.0
+    }
+  ],
+  "passed": true
+}

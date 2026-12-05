@@ -104,14 +104,17 @@ def append_partitioned_idempotent(
 def replace_snapshot(spark: "SparkSession", rows: list[dict[str, Any]], schema: Any, target_path: str,
                      columns: Sequence[str]) -> None:
     """Atomically replace a small Gold Parquet table (one file) with ``rows``."""
-    Path, conf = _hadoop(spark)
     data = [tuple(row.get(col) for col in columns) for row in rows]
-    df = spark.createDataFrame(data, schema).coalesce(1)
+    publish_snapshot_df(spark, spark.createDataFrame(data, schema), target_path)
 
+
+def publish_snapshot_df(spark: "SparkSession", df: "DataFrame", target_path: str) -> None:
+    """Atomically replace a small Gold Parquet table (one file) with the contents of ``df``."""
+    Path, conf = _hadoop(spark)
     base = target_path.rstrip("/")
     tmp = f"{base}._tmp_{uuid.uuid4().hex[:8]}"
     old = f"{base}._old_{uuid.uuid4().hex[:8]}"
-    df.write.mode("overwrite").option("compression", "snappy").parquet(tmp)
+    df.coalesce(1).write.mode("overwrite").option("compression", "snappy").parquet(tmp)
 
     target = Path(base)
     fs = target.getFileSystem(conf)

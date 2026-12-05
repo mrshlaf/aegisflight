@@ -83,6 +83,16 @@ python -m ingestion.replay_producer --rate 1000 --max-events 2000 --local-sink
 pytest -v tests/test_ingestion.py
 ```
 
+### 5. Batch Layer, MLlib & Prescriptive Advisor (Spark SQL / MLlib)
+Requires Java 17 on the host (`pip install -r processing/batch/requirements-batch.txt`), or run inside the stack with `docker compose exec spark-master sh processing/batch/run_batch.sh all`:
+```bash
+python -m processing.batch.rebuild_silver           # Silver from the replay seed when the speed layer has not filled it
+python -m processing.batch.batch_analytics          # hourly_hub_stats + weather_holding_corr (Gold)
+python -m processing.batch.train_congestion_model   # RandomForest vs GBT -> models/congestion_rf_v1/
+python -m processing.batch.prescriptive_engine      # data/gold/prescriptive_advice.json
+python -m benchmarks.bench_storage                  # Benchmark 1; see processing/batch/README.md for 2-4
+```
+
 ---
 
 ## Repository Structure
@@ -109,13 +119,17 @@ AegisFlight/
 │   ├── opensky_producer.py         # Live OpenSky ADS-B poller + auto replay_fallback
 │   ├── weather_producer.py         # Open-Meteo 5-hub poller + weather_severity_idx
 │   └── replay_producer.py          # Controlled-rate replay stress generator (1x / 10x)
-├── processing/                     # Spark Structured Streaming, Spark SQL ETL & MLlib
+├── processing/
+│   ├── streaming/                  # Spark Structured Streaming speed layer (see its README)
+│   └── batch/                      # Spark SQL analytics, MLlib risk model, prescriptive engine (see its README)
 ├── storage/                        # HBase DDL scripts & Parquet/Hive definitions
 ├── serving/                        # Read-only repository layer (HBase + Gold snapshots)
 ├── dashboard/                      # Streamlit + PyDeck 3D radar & prescriptive panel
-├── benchmarks/                     # Fair median benchmarks (CSV vs Parquet, 1x vs 10x)
+├── benchmarks/                     # 4 PRD §11 benchmarks + results/ (CSV/JSON/PNG for the report)
 └── tests/
-    └── test_ingestion.py           # Unit & schema contract tests for ingestion & infra
+    ├── test_ingestion.py           # Unit & schema contract tests for ingestion & infra
+    ├── test_geofence_anomaly.py, test_hbase_rowkey.py, test_stream_spark.py   # speed layer
+    └── test_prescriptive.py        # PRD §9.4 scoring, §8.6 advice contract, feature table
 ```
 
 ---
