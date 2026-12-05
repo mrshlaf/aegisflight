@@ -1,0 +1,10 @@
+query,format,median_s,speedup_vs_csv,run1_s,run2_s,run3_s,telemetry_size_mb
+Q1_density_per_hub,csv,0.2579,1.0,0.3742,0.25,0.2579,151.85
+Q1_density_per_hub,parquet,0.0984,2.62,0.1404,0.0984,0.0904,37.4
+Q1_density_per_hub,parquet_partitioned,0.1013,2.55,0.1214,0.0891,0.1013,35.98
+Q2_join_telemetry_weather,csv,0.3066,1.0,0.4592,0.3066,0.2817,151.85
+Q2_join_telemetry_weather,parquet,0.1601,1.92,0.1601,0.1805,0.1478,37.4
+Q2_join_telemetry_weather,parquet_partitioned,0.1133,2.71,0.1231,0.1133,0.1004,35.98
+Q3_filter_CGK_2026-12-05,csv,0.2294,1.0,0.2819,0.2294,0.2177,151.85
+Q3_filter_CGK_2026-12-05,parquet,0.0989,2.32,0.1003,0.0989,0.0898,37.4
+Q3_filter_CGK_2026-12-05,parquet_partitioned,0.0429,5.35,0.0429,0.0415,0.0483,35.98
