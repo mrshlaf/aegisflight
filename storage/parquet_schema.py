@@ -79,6 +79,26 @@ ANOMALIES_LIVE_COLUMNS: tuple[str, ...] = (
     "baro_altitude_m",
 )
 
+AIRCRAFT_LIVE_COLUMNS: tuple[str, ...] = (
+    "icao24",
+    "callsign",
+    "nearest_hub",
+    "distance_km",
+    "in_approach_zone",
+    "on_ground",
+    "latitude",
+    "longitude",
+    "baro_altitude_m",
+    "velocity_ms",
+    "true_track_deg",
+    "vertical_rate_ms",
+    "squawk",
+    "is_holding",
+    "is_rapid_descent",
+    "is_emergency_squawk",
+    "last_seen",
+)
+
 DLQ_COLUMNS: tuple[str, ...] = ("raw_payload", "error_reason", "failed_at", "pipeline_stage")
 
 DLQ_REASONS: tuple[str, ...] = (
@@ -208,6 +228,32 @@ def anomalies_live_schema() -> "StructType":
             StructField("latitude", DoubleType()),
             StructField("longitude", DoubleType()),
             StructField("baro_altitude_m", DoubleType()),
+        ]
+    )
+
+
+def aircraft_live_schema() -> "StructType":
+    from pyspark.sql.types import BooleanType, DoubleType, StringType, StructField, StructType, TimestampType
+
+    return StructType(
+        [
+            StructField("icao24", StringType(), False),
+            StructField("callsign", StringType()),
+            StructField("nearest_hub", StringType()),
+            StructField("distance_km", DoubleType()),
+            StructField("in_approach_zone", BooleanType()),
+            StructField("on_ground", BooleanType()),
+            StructField("latitude", DoubleType(), False),
+            StructField("longitude", DoubleType(), False),
+            StructField("baro_altitude_m", DoubleType()),
+            StructField("velocity_ms", DoubleType()),
+            StructField("true_track_deg", DoubleType()),
+            StructField("vertical_rate_ms", DoubleType()),
+            StructField("squawk", StringType()),
+            StructField("is_holding", BooleanType()),
+            StructField("is_rapid_descent", BooleanType()),
+            StructField("is_emergency_squawk", BooleanType()),
+            StructField("last_seen", TimestampType()),
         ]
     )
 

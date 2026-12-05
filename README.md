@@ -93,6 +93,15 @@ python -m processing.batch.prescriptive_engine      # data/gold/prescriptive_adv
 python -m benchmarks.bench_storage                  # Benchmark 1; see processing/batch/README.md for 2-4
 ```
 
+### 6. Full Live Demo: Speed Layer + Advisor + 3D Dashboard
+One command runs the whole pipeline with producers, the prescriptive advisor and the dashboard (details and Windows notes in `serving/README.md`):
+```bash
+docker compose -f docker-compose.yml -f processing/streaming/docker-compose.streaming.yml \
+               -f serving/docker-compose.runtime.yml up -d
+sh storage/init_hbase.sh                            # once
+# open http://localhost:8501
+```
+
 ---
 
 ## Repository Structure
@@ -123,13 +132,14 @@ AegisFlight/
 │   ├── streaming/                  # Spark Structured Streaming speed layer (see its README)
 │   └── batch/                      # Spark SQL analytics, MLlib risk model, prescriptive engine (see its README)
 ├── storage/                        # HBase DDL scripts & Parquet/Hive definitions
-├── serving/                        # Read-only repository layer (HBase + Gold snapshots)
-├── dashboard/                      # Streamlit + PyDeck 3D radar & prescriptive panel
+├── serving/                        # Read-only serving repo (Gold + HBase lookup) + runtime compose override (see its README)
+├── dashboard/                      # Streamlit + PyDeck 3D radar, anomaly lookup, prescriptive panel, pipeline health
 ├── benchmarks/                     # 4 PRD §11 benchmarks + results/ (CSV/JSON/PNG for the report)
 └── tests/
     ├── test_ingestion.py           # Unit & schema contract tests for ingestion & infra
     ├── test_geofence_anomaly.py, test_hbase_rowkey.py, test_stream_spark.py   # speed layer
-    └── test_prescriptive.py        # PRD §9.4 scoring, §8.6 advice contract, feature table
+    ├── test_prescriptive.py        # PRD §9.4 scoring, §8.6 advice contract, feature table
+    └── test_serving.py             # serving path guard, Gold reads, HBase lookup, radar layers
 ```
 
 ---
