@@ -24,6 +24,10 @@ data/gold/
 data/replay_seed/
 data/replay_seed_batch/
 data/local_sink/
+data/silver_batch/
+data/batch_results/
+data/hbase_mirror/
+data/*.out
 *.parquet
 *.orc
 *.sqlite3

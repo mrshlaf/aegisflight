@@ -374,6 +374,8 @@ class TelemetryBatchProcessor:
             anomalies = self.state.active_anomalies()
             replace_snapshot(self.spark, anomalies, ps.anomalies_live_schema(),
                              f"{gold}/anomalies_live.parquet", ps.ANOMALIES_LIVE_COLUMNS)
+            replace_snapshot(self.spark, self.state.live_aircraft(), ps.aircraft_live_schema(),
+                             f"{gold}/aircraft_live.parquet", ps.AIRCRAFT_LIVE_COLUMNS)
             gold_s = time.monotonic() - t_gold
 
             # 5) Commit driver state for this batch id, then metrics

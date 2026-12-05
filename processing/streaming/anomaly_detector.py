@@ -237,6 +237,13 @@ class AirspaceState:
                 "velocity_ms": row.get("velocity_ms"),
                 "is_holding": result.is_holding,
                 "is_rapid_descent": bool(row.get("is_rapid_descent")),
+                "latitude": row.get("latitude"),
+                "longitude": row.get("longitude"),
+                "true_track_deg": row.get("true_track_deg"),
+                "vertical_rate_ms": row.get("vertical_rate_ms"),
+                "squawk": row.get("squawk"),
+                "distance_km": row.get("distance_km"),
+                "is_emergency_squawk": bool(row.get("is_emergency_squawk")),
             }
 
         if result.is_holding:
@@ -306,6 +313,35 @@ class AirspaceState:
                 }
             )
         return rows
+
+    def live_aircraft(self) -> list[dict[str, Any]]:
+        """Rows for ``aircraft_live``: latest position of every tracked aircraft (3D radar layer)."""
+        out = []
+        for icao24, a in self.aircraft.items():
+            if a.get("latitude") is None or a.get("longitude") is None:
+                continue  # restored from a snapshot written before positions were kept
+            out.append(
+                {
+                    "icao24": icao24,
+                    "callsign": a.get("callsign"),
+                    "nearest_hub": a.get("nearest_hub"),
+                    "distance_km": a.get("distance_km"),
+                    "in_approach_zone": bool(a.get("in_approach_zone")),
+                    "on_ground": bool(a.get("on_ground")),
+                    "latitude": a["latitude"],
+                    "longitude": a["longitude"],
+                    "baro_altitude_m": a.get("baro_altitude_m"),
+                    "velocity_ms": a.get("velocity_ms"),
+                    "true_track_deg": a.get("true_track_deg"),
+                    "vertical_rate_ms": a.get("vertical_rate_ms"),
+                    "squawk": a.get("squawk"),
+                    "is_holding": bool(a.get("is_holding")),
+                    "is_rapid_descent": bool(a.get("is_rapid_descent")),
+                    "is_emergency_squawk": bool(a.get("is_emergency_squawk")),
+                    "last_seen": epoch_to_dt(a["epoch_s"]),
+                }
+            )
+        return out
 
     def active_anomalies(self) -> list[dict[str, Any]]:
         """Rows for ``anomalies_live`` (PRD §8.6), most severe and most recent first."""

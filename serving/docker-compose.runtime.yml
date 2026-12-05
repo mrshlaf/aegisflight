@@ -1,0 +1,107 @@
+# Runtime override for the full live demo: speed layer + advisor + dashboard on a named data volume.
+#
+# Why the volume: on Docker Desktop for Windows the repo is bind-mounted from NTFS, and small-file
+# I/O through that mount is ~6x slower than on the Docker VM's own disk (200 write+rename:
+# 3.9 s vs 0.66 s). Spark's Silver appends, Gold snapshot swaps and checkpoints are exactly that
+# kind of I/O, so micro-batches grew past the 10 s trigger (Silver write 4.5 s -> 9.8 s). Here
+# data/ and checkpoints/ live on named volumes shared by every container that reads or writes them.
+# Code, config, models/ and benchmarks/results stay on the bind mount.
+#
+# Extra services:
+#   producers  weather producer every 5 min + replay producer (REPLAY_RATE, default 100 ev/s = 1x),
+#              inside the Docker network (kafka:29092), so host DNS quirks do not matter
+#   advisor    prescriptive engine, then ADVISOR_INTERVAL_S (60 s) pause: scores the latest live
+#              minute with the MLlib model from models/ and the speed-layer Gold KPIs. A run can
+#              fail when it lists a Gold snapshot just before the speed layer swaps it, so each
+#              cycle retries up to 3 times.
+#
+#   docker compose -f docker-compose.yml -f processing/streaming/docker-compose.streaming.yml \
+#                  -f serving/docker-compose.runtime.yml up -d
+#   sh storage/init_hbase.sh                                            # once
+#   docker compose ... exec spark-master sh processing/batch/run_batch.sh rebuild_silver \
+#       --seed data/replay_seed_batch/opensky_sea_seed.jsonl \
+#       --silver-path data/silver_batch/telemetry --silver-weather-path data/silver_batch/weather
+#   docker compose ... exec spark-master sh processing/batch/run_batch.sh batch_analytics \
+#       --silver-path data/silver_batch/telemetry --silver-weather-path data/silver_batch/weather
+#   open http://localhost:8501
+services:
+  # Named volumes are created root-owned and the apache/spark image runs as uid 185, so the
+  # Spark containers that write to them run as root here (the bind mount never enforced this).
+  spark-master:
+    user: "0"
+    volumes:
+      - aegis_data:/app/data
+      - ./data/replay_seed_batch:/app/data/replay_seed_batch:ro
+
+  spark-streaming:
+    user: "0"
+    volumes:
+      - aegis_data:/app/data
+      - aegis_checkpoints:/app/checkpoints
+      - aegis_ivy:/tmp/.ivy2
+
+  dashboard:
+    volumes:
+      - aegis_data:/app/data
+    depends_on:
+      hbase:
+        condition: service_started
+
+  producers:
+    image: python:3.12-slim
+    container_name: aegis-producers
+    working_dir: /app
+    depends_on:
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      REPLAY_RATE: ${REPLAY_RATE:-100}
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - .:/app
+      - aegis_data:/app/data
+      - ./data/replay_seed:/app/data/replay_seed:ro
+    command:
+      [
+        "sh",
+        "-c",
+        "pip install --quiet --no-cache-dir --root-user-action=ignore -r requirements.txt && (python -m ingestion.weather_producer --interval 300 &) && while true; do python -m ingestion.replay_producer --rate $${REPLAY_RATE}; sleep 5; done"
+      ]
+    mem_limit: 512m
+    restart: unless-stopped
+    networks:
+      - aegis-net
+
+  advisor:
+    image: apache/spark:3.5.3
+    user: "0"
+    container_name: aegis-advisor
+    working_dir: /app
+    depends_on:
+      spark-streaming:
+        condition: service_started
+    environment:
+      HOME: /tmp
+      BATCH_DRIVER_MEMORY: 1g
+      ADVISOR_INTERVAL_S: ${ADVISOR_INTERVAL_S:-60}
+    volumes:
+      - .:/app
+      - aegis_data:/app/data
+    command:
+      [
+        "sh",
+        "-c",
+        "sleep 60; while true; do for attempt in 1 2 3; do if sh processing/batch/run_batch.sh prescriptive_engine > /tmp/advisor.log 2>&1; then grep 'aegisflight' /tmp/advisor.log; break; fi; echo \"advisor attempt $${attempt} failed: $$(grep -m1 -oE '[A-Za-z]+(Error|Exception)[^(]*' /tmp/advisor.log)\"; sleep 3; done; sleep $${ADVISOR_INTERVAL_S}; done"
+      ]
+    mem_limit: 1536m
+    restart: unless-stopped
+    networks:
+      - aegis-net
+
+volumes:
+  aegis_data:
+  aegis_checkpoints:
+  aegis_ivy:

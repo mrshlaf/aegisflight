@@ -1,0 +1,6 @@
+streamlit>=1.40
+pydeck>=0.9
+altair>=5
+pandas>=2.0
+pyarrow>=14
+happybase>=1.2.0

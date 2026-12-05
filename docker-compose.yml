@@ -158,7 +158,7 @@ services:
       [
         "sh",
         "-c",
-        "if [ -f dashboard/app.py ]; then pip install --no-cache-dir -r requirements.txt streamlit pydeck pyarrow pandas && streamlit run dashboard/app.py --server.port=8501 --server.address=0.0.0.0; else echo 'dashboard/app.py not found yet; container idle' && tail -f /dev/null; fi"
+        "if [ -f dashboard/app.py ]; then pip install --no-cache-dir -r requirements.txt -r dashboard/requirements.txt && streamlit run dashboard/app.py --server.port=8501 --server.address=0.0.0.0; else echo 'dashboard/app.py not found yet; container idle' && tail -f /dev/null; fi"
       ]
     mem_limit: 1024m
     restart: unless-stopped
