@@ -1,0 +1,6 @@
+# Batch layer + benchmarks on the host (Java 17 required by pyspark). Inside the Spark container
+# run_batch.sh installs what the image lacks (numpy, requests, python-dotenv) automatically.
+pyspark==3.5.3
+numpy>=1.21        # pyspark.ml (MLlib)
+matplotlib>=3.5    # benchmarks/plot_results.py
+happybase>=1.2.0   # benchmarks/bench_hbase.py --backend thrift
