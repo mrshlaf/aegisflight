@@ -140,3 +140,28 @@ def test_radar_deck_layers_and_status_colors():
     assert aircraft_status({"is_emergency_squawk": True, "is_holding": True}) == "emergency"
     assert aircraft_status({"in_approach_zone": True}) == "approach"
     assert not math.isnan(deck.initial_view_state.zoom)
+
+
+def test_radar_missing_unknown_and_zero_advice_are_distinct():
+    from dashboard.components.radar_map import build_radar
+
+    codes = ["MISSING", "UNKNOWN", "ZERO", "HOLD", "CRITICAL"]
+    hubs = [{"hub_code": code, "latitude": HUB_LAT, "longitude": HUB_LON} for code in codes]
+    advice = {
+        "UNKNOWN": {"tier": "FUTURE", "congestion_score": 42},
+        "ZERO": {"tier": "NORMAL", "congestion_score": 0},
+        "HOLD": {"tier": "HOLD_ADVISORY", "congestion_score": 64},
+        "CRITICAL": {"tier": "CRITICAL", "congestion_score": 94},
+    }
+    deck = build_radar(pd.DataFrame(), hubs, advice, {})
+    layers = {layer.id: layer for layer in deck.layers}
+    rows = {row["hub_code"]: row for row in layers["hub-columns"].data}
+    assert rows["MISSING"]["label"] == "MISSING –"
+    assert rows["MISSING"]["t2"] == "Congestion score – (NO DATA)"
+    assert rows["UNKNOWN"]["t2"] == "Congestion score 42 (UNKNOWN)"
+    assert rows["ZERO"]["t2"] == "Congestion score 0 (NORMAL)"
+    assert rows["UNKNOWN"]["color"] == rows["MISSING"]["color"]
+    assert len({tuple(rows[c]["color"]) for c in ("MISSING", "ZERO", "HOLD", "CRITICAL")}) == 4
+    assert layers["aircraft"].data == []
+    assert "hub-labels" in layers
+    assert "approach-arcs" not in layers and "altitude-stems" not in layers

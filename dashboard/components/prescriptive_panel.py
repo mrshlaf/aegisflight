@@ -9,7 +9,10 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from dashboard.components.theme import BORDER, MUTED, TIER_COLORS, TIER_LABELS, fmt_time, parse_iso, tier_badge
+from dashboard.components.theme import (
+    BORDER, CHART_COLORS, HUB_ORDER, MUTED, TEXT, TIER_INKS, TIER_LABELS,
+    advice_tier, fmt_time, parse_iso, tier_badge,
+)
 
 WEIGHTS = {"T_norm": 0.30, "H_norm": 0.30, "W_idx": 0.20, "P_ML": 0.20}
 TERM_LABELS = {
@@ -37,11 +40,11 @@ def score_terms(hub: dict[str, Any]) -> dict[str, float]:
 
 
 def gauge(score: float, tier: str) -> alt.LayerChart:
-    color = TIER_COLORS.get(tier, "#3b8cff")
+    color = TIER_INKS.get(tier, MUTED)
     data = pd.DataFrame({"part": ["score", "rest"], "value": [score, max(100 - score, 0)]})
     arc = (
         alt.Chart(data)
-        .mark_arc(innerRadius=46, outerRadius=62, cornerRadius=3)
+        .mark_arc(innerRadius=46, outerRadius=62, cornerRadius=0)
         .encode(
             theta=alt.Theta("value:Q", stack=True),
             color=alt.Color("part:N", scale=alt.Scale(domain=["score", "rest"], range=[color, BORDER]), legend=None),
@@ -50,7 +53,7 @@ def gauge(score: float, tier: str) -> alt.LayerChart:
     )
     text = (
         alt.Chart(pd.DataFrame({"t": [f"{score:.0f}"]}))
-        .mark_text(fontSize=26, fontWeight="bold", color="#e8eef8")
+        .mark_text(fontSize=26, fontWeight="bold", color=TEXT)
         .encode(text="t:N")
     )
     return (arc + text).properties(width=140, height=140)
@@ -69,7 +72,7 @@ def contribution_chart(hubs: list[dict[str, Any]]) -> alt.Chart:
             y=alt.Y("hub:N", title=None, sort=[h["hub_code"] for h in hubs], axis=alt.Axis(labelOverlap=False)),
             x=alt.X("points:Q", title="score points (PRD §9.4 weights)", scale=alt.Scale(domain=[0, 100])),
             color=alt.Color("term:N", title=None,
-                            scale=alt.Scale(range=["#3b8cff", "#f5c542", "#7fb2ff", "#b07cff"]),
+                            scale=alt.Scale(domain=list(TERM_LABELS.values()), range=CHART_COLORS[:4]),
                             legend=alt.Legend(orient="top", columns=2)),
             tooltip=["hub", "term", "points"],
         )
@@ -87,10 +90,13 @@ def render_advice(advice: dict[str, Any], hub_filter: str) -> None:
     st.caption(f"Scored minute {fmt_time(generated, with_date=True)} · MLlib model + speed-layer KPIs · "
                "score = 100 × (0.30·T + 0.30·H + 0.20·W + 0.20·P_ML)")
     shown = [h for h in hubs if hub_filter in ("ALL", h["hub_code"])]
+    if not shown:
+        st.info(f"No prescriptive advice available for {hub_filter}.")
+        return
     cols = st.columns(len(shown))
     for col, hub in zip(cols, shown):
         with col:
-            tier = hub.get("tier", "NORMAL")
+            tier = advice_tier(hub)
             st.markdown(f"**{hub['hub_code']}** &nbsp;{tier_badge(tier)}", unsafe_allow_html=True)
             st.altair_chart(gauge(float(hub.get("congestion_score", 0)), tier), width="content")
             st.markdown(
@@ -107,7 +113,7 @@ def render_advice(advice: dict[str, Any], hub_filter: str) -> None:
     with right:
         st.markdown("##### Recommended actions")
         for hub in shown:
-            tier = hub.get("tier", "NORMAL")
+            tier = advice_tier(hub)
             st.markdown(f"**{hub['hub_code']}** · {TIER_LABELS.get(tier, tier)} · score {hub.get('congestion_score')}")
             for action in hub.get("recommended_actions", []):
                 st.markdown(f"<div class='af-action'>{action}</div>", unsafe_allow_html=True)
@@ -125,7 +131,7 @@ def render_hourly(hourly: pd.DataFrame, hub_filter: str) -> None:
     base = alt.Chart(df).encode(
         x=alt.X("hour:T", title="hour (WIB)", axis=alt.Axis(format="%d %b %H:%M")),
         color=alt.Color("hub_code:N", title="hub",
-                        scale=alt.Scale(range=["#3b8cff", "#f5c542", "#7fb2ff", "#ff8a3d", "#b07cff"])),
+                        scale=alt.Scale(domain=HUB_ORDER, range=CHART_COLORS)),
     )
     lines = base.mark_line(point=True).encode(
         y=alt.Y("avg_active_80km:Q", title="avg aircraft in 80 km"),
@@ -179,7 +185,7 @@ def render_correlation(corr: pd.DataFrame, windows: pd.DataFrame, hub_filter: st
                 x=alt.X(f"{var}:Q", title=WEATHER_VARS[var]),
                 y=alt.Y("holding_aircraft:Q", title="holding aircraft per 15 min"),
                 color=alt.Color("hub_code:N", title="hub",
-                                scale=alt.Scale(range=["#3b8cff", "#f5c542", "#7fb2ff", "#ff8a3d", "#b07cff"])),
+                                scale=alt.Scale(domain=HUB_ORDER, range=CHART_COLORS)),
                 tooltip=["hub_code", "window_start:T", var, "holding_aircraft", "active_aircraft_80km"],
             )
             .properties(height=260)

@@ -7,7 +7,7 @@ import pandas as pd
 import pydeck as pdk
 import streamlit as st
 
-from dashboard.components.theme import ANOMALY_LABELS, SEVERITY_COLORS, WIB, fmt_num
+from dashboard.components.theme import ANOMALY_LABELS, BLUE, WIB, fmt_num
 from serving.hbase_client import LookupResult
 
 SEVERITY_ORDER = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
@@ -105,7 +105,7 @@ def render_lookup(result: LookupResult) -> None:
     with right:
         chart = (
             alt.Chart(df)
-            .mark_line(point=True, color="#3b8cff")
+            .mark_line(point=True, color=BLUE)
             .encode(
                 x=alt.X("time (WIB):T", title="event time (WIB)"),
                 y=alt.Y("baro_altitude_m:Q", title="baro altitude (m)"),

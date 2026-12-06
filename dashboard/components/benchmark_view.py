@@ -9,7 +9,9 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from dashboard.components.theme import age_seconds, fmt_int, fmt_num, fmt_time, kpi_card, parse_iso
+from dashboard.components.theme import (
+    BLUE, SEVERITY_COLORS, age_seconds, fmt_int, fmt_num, fmt_time, kpi_card, parse_iso,
+)
 from serving.serving_repo import ServingRepository
 
 FORMAT_LABELS = {"csv": "CSV", "parquet": "Parquet", "parquet_partitioned": "Parquet partitioned"}
@@ -42,9 +44,7 @@ def render_health(metrics: dict[str, Any], batch_log: pd.DataFrame, render_ms: l
         kpi_card("Dashboard render p95", fmt_num(p95_render, 0, " ms") if p95_render else "–",
                  f"{len(render_ms)} reruns this session · NFR-05 ≤ 2,000 ms"),
     ]
-    cols = st.columns(len(cards))
-    for col, card in zip(cols, cards):
-        col.markdown(card, unsafe_allow_html=True)
+    st.markdown('<div class="af-kpis">' + "".join(cards) + '</div>', unsafe_allow_html=True)
     st.caption(
         f"pipeline_metrics.json updated {fmt_time(updated, with_date=True)}"
         + (f" ({age:.0f} s ago)" if age is not None else "")
@@ -67,10 +67,13 @@ def render_health(metrics: dict[str, Any], batch_log: pd.DataFrame, render_ms: l
                 x=alt.X("batch_id:Q", title="micro-batch id"),
                 y=alt.Y("seconds:Q", title="seconds"),
                 color=alt.Color("series:N", title=None, legend=alt.Legend(orient="bottom"),
-                                scale=alt.Scale(range=["#3b8cff", "#f5c542", "#ff8a3d"])),
+                                scale=alt.Scale(
+                                    domain=["batch duration (s)", "latency avg (s)", "latency p95 (s)"],
+                                    range=[BLUE, SEVERITY_COLORS["MEDIUM"], SEVERITY_COLORS["HIGH"]],
+                                )),
                 tooltip=["batch_id", "series", alt.Tooltip("seconds:Q", format=".2f")],
             )
-            rule = alt.Chart(pd.DataFrame({"y": [15]})).mark_rule(color="#ff4d4f", strokeDash=[4, 4]).encode(y="y:Q")
+            rule = alt.Chart(pd.DataFrame({"y": [15]})).mark_rule(color=SEVERITY_COLORS["CRITICAL"], strokeDash=[4, 4]).encode(y="y:Q")
             st.altair_chart((lines + rule).properties(height=260), width="stretch")
     with right:
         st.markdown("##### DLQ by error reason")
@@ -80,7 +83,7 @@ def render_health(metrics: dict[str, Any], batch_log: pd.DataFrame, render_ms: l
         else:
             df = pd.DataFrame({"reason": list(reasons), "messages": list(reasons.values())})
             st.altair_chart(
-                alt.Chart(df).mark_bar(color="#ff8a3d").encode(
+                alt.Chart(df).mark_bar(color=SEVERITY_COLORS["HIGH"]).encode(
                     y=alt.Y("reason:N", title=None, sort="-x", axis=alt.Axis(labelLimit=260)),
                     x=alt.X("messages:Q", title="messages"),
                     tooltip=["reason", "messages"],
@@ -141,7 +144,7 @@ def _fault(repo: ServingRepository) -> None:
     cols[0].markdown(kpi_card("Events sent", fmt_int(data.get("events_sent"))), unsafe_allow_html=True)
     cols[1].markdown(kpi_card("Silver rows after restart", fmt_int(silver.get("rows"))), unsafe_allow_html=True)
     cols[2].markdown(kpi_card("Duplicate keys", fmt_int(silver.get("duplicates")),
-                              accent="#2f9bff" if silver.get("duplicates") == 0 else "#ff4d4f"), unsafe_allow_html=True)
+                              accent=BLUE if silver.get("duplicates") == 0 else SEVERITY_COLORS["CRITICAL"]), unsafe_allow_html=True)
     cols[3].markdown(kpi_card("Kill → drained", fmt_num(data.get("recovery_s"), 0, " s")), unsafe_allow_html=True)
     timeline = pd.DataFrame(data.get("timeline", []))
     if not timeline.empty:
@@ -191,7 +194,7 @@ def _model(repo: ServingRepository) -> None:
     imp = pd.DataFrame({"feature": list(data.get("feature_importances", {})),
                         "importance": list(data.get("feature_importances", {}).values())}).head(10)
     right.altair_chart(
-        alt.Chart(imp).mark_bar(color="#3b8cff").encode(
+        alt.Chart(imp).mark_bar(color=BLUE).encode(
             y=alt.Y("feature:N", sort="-x", title=None), x=alt.X("importance:Q", title="RF feature importance"),
             tooltip=["feature", "importance"],
         ).properties(height=260),

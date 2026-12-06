@@ -9,7 +9,7 @@ from typing import Any
 import pandas as pd
 import pydeck as pdk
 
-from dashboard.components.theme import STATUS_RGB, STATUS_LABELS, TIER_COLORS, fmt_time
+from dashboard.components.theme import STATUS_RGB, STATUS_LABELS, TIER_COLORS, TIER_LABELS, advice_tier, fmt_time
 
 EARTH_RADIUS_KM = 6371.0
 SEA_VIEW = {"latitude": -4.1, "longitude": 109.0, "zoom": 4.95, "pitch": 50, "bearing": -10}
@@ -105,7 +105,7 @@ def build_radar(aircraft: pd.DataFrame, hubs: list[dict[str, Any]], advice: dict
         code = h["hub_code"]
         a = advice.get(code, {})
         k = kpis.get(code, {})
-        tier = a.get("tier", "NORMAL")
+        tier = advice_tier(a)
         score = a.get("congestion_score")
         hub_rows.append(
             {
@@ -114,11 +114,11 @@ def build_radar(aircraft: pd.DataFrame, hubs: list[dict[str, Any]], advice: dict
                 "ring80": ring(h["latitude"], h["longitude"], h.get("approach_radius_km", 80.0)),
                 "ring30": ring(h["latitude"], h["longitude"], h.get("inner_terminal_radius_km", 30.0)),
                 "elevation": max(float(score or 0), 2.0) * column_m,
-                "color": _hex_rgb(TIER_COLORS.get(tier, "#3b8cff"), 210),
+                "color": _hex_rgb(TIER_COLORS.get(tier, "#8a9bb8"), 210),
                 "label": f"{code} {score if score is not None else '–'}",
                 "label_pos": [h["longitude"], h["latitude"], max(float(score or 0), 2.0) * column_m + 18000.0 * scale],
                 "t1": f"{code} · {h.get('name', '')}",
-                "t2": f"Congestion score {score if score is not None else '–'} ({tier.replace('_', ' ')})",
+                "t2": f"Congestion score {score if score is not None else '–'} ({TIER_LABELS[tier]})",
                 "t3": f"Active in 80 km: {k.get('active_aircraft_80km', '–')} · holding {k.get('holding_count', '–')}",
                 "t4": "",
             }

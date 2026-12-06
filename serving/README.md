@@ -35,6 +35,13 @@ stream_batch_log.jsonl                benchmarks/results/*.json|png
 `processing/streaming/anomaly_detector.py`, schema in `storage/parquet_schema.py`): the original contract had hub KPIs and
 anomalies but no position per aircraft.
 
+The console uses a light, square-edged interface with dark radar and trajectory maps. Hub cards are
+blue for NORMAL, amber for HOLD ADVISORY and red for CRITICAL; missing advice is neutral NO DATA,
+not NORMAL. Unknown tiers are neutral UNKNOWN. Labels and scores remain visible alongside colors.
+The header's LIVE/STALE/NO DATA text follows Auto refresh and the selected interval (LIVE means
+pipeline metrics are less than 60 seconds old). Hub chart colors stay consistent when filtering;
+a hub without advice shows an empty advisor message rather than an error.
+
 ## Run the full demo
 
 ```bash

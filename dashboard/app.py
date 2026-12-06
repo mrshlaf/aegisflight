@@ -25,23 +25,27 @@ from streamlit.errors import StreamlitAPIException
 from dashboard.components import anomaly_panel, benchmark_view, prescriptive_panel, radar_map
 from dashboard.components.theme import (
     BLUE,
-    TIER_COLORS,
+    HUB_ORDER,
+    MUTED,
+    SEVERITY_COLORS,
+    TIER_INKS,
+    TIER_LABELS,
+    advice_tier,
     age_seconds,
     fmt_int,
     fmt_num,
     fmt_time,
+    hub_card,
     inject_css,
     kpi_card,
     parse_iso,
-    tier_badge,
 )
 from serving.hbase_client import LookupResult
 from serving.serving_repo import LiveSnapshot, ServingRepository
 
 RENDER_LOG = ROOT / "logs" / "dashboard_render.log"
-HUB_ORDER = ["CGK", "SIN", "KUL", "DPS", "SUB"]
 
-st.set_page_config(page_title="AegisFlight · SEA Airspace Console", page_icon="✈", layout="wide")
+st.set_page_config(page_title="AegisFlight", page_icon="✈", layout="wide")
 inject_css()
 
 
@@ -102,12 +106,11 @@ def header(snap: LiveSnapshot) -> None:
     updated = parse_iso(snap.metrics.get("updated_at"))
     age = age_seconds(updated)
     live = age is not None and age < 60
-    dot = "#2f9bff" if live else "#ff4d4f"
     state = "LIVE" if live else ("STALE" if updated else "NO DATA")
     backend = snap.metrics.get("telemetry", {}).get("hbase_backend", "–")
     advice_time = parse_iso(snap.advice.get("generated_at"))
     pills = [
-        f'<span class="af-pill"><span class="af-dot" style="background:{dot}"></span><b>{state}</b>'
+        f'<span class="af-pill af-status-{state.lower().replace(" ", "-")}"><b>{state}</b>'
         + (f" · {age:.0f} s" if age is not None else "") + "</span>",
         f'<span class="af-pill">event time <b>{fmt_time(snap.data_time)}</b></span>',
         f'<span class="af-pill">HBase <b>{backend}</b></span>',
@@ -115,9 +118,8 @@ def header(snap: LiveSnapshot) -> None:
         f'<span class="af-pill">serving read <b>{snap.load_ms:.0f} ms</b></span>',
     ]
     st.markdown(
-        '<div class="af-header"><div><div class="af-title">Aegis<span>Flight</span> · SEA Airspace Console</div>'
-        '<div class="af-sub">ADS-B telemetry, anomaly detection and runway congestion advisor · '
-        'CGK SIN KUL DPS SUB</div></div>'
+        '<div class="af-header"><div><div class="af-title">Aegis<span>Flight</span></div>'
+        '<div class="af-sub">SEA Airspace Console</div></div>'
         f'<div class="af-pills">{"".join(pills)}</div></div>',
         unsafe_allow_html=True,
     )
@@ -137,21 +139,19 @@ def kpi_strip(snap: LiveSnapshot, hub_filter: str) -> None:
     cards = [
         kpi_card("Aircraft tracked", fmt_int(len(ac)), "latest position per icao24"),
         kpi_card("In approach zones", fmt_int(in_zone), "airborne within 80 km", BLUE),
-        kpi_card("Holding patterns", fmt_int(types.get("HOLDING_PATTERN", 0)), "≥ 360° turn in 10 min", "#f5c542"),
-        kpi_card("Rapid descents", fmt_int(types.get("RAPID_DESCENT", 0)), "vertical rate < −15 m/s", "#ff8a3d"),
-        kpi_card("Emergency squawks", fmt_int(types.get("EMERGENCY_SQUAWK", 0)), "7500 · 7600 · 7700", "#ff4d4f"),
+        kpi_card("Holding patterns", fmt_int(types.get("HOLDING_PATTERN", 0)), "≥ 360° turn in 10 min", SEVERITY_COLORS["MEDIUM"]),
+        kpi_card("Rapid descents", fmt_int(types.get("RAPID_DESCENT", 0)), "vertical rate < −15 m/s", SEVERITY_COLORS["HIGH"]),
+        kpi_card("Emergency squawks", fmt_int(types.get("EMERGENCY_SQUAWK", 0)), "7500 · 7600 · 7700", SEVERITY_COLORS["CRITICAL"]),
         kpi_card(
             "Highest congestion",
             f"{top['hub_code']} {top['congestion_score']}" if top else "–",
-            top["tier"].replace("_", " ") if top else "no advice yet",
-            TIER_COLORS.get(top["tier"]) if top else None,
+            TIER_LABELS[advice_tier(top)] if top else "no advice yet",
+            TIER_INKS.get(advice_tier(top), MUTED) if top else None,
         ),
         kpi_card("Last micro-batch", fmt_num(tel.get("duration_s"), 2, " s"),
                  f"latency {fmt_num((tel.get('e2e_latency_ms_avg') or 0) / 1000, 1, ' s')}"),
     ]
-    cols = st.columns(len(cards))
-    for col, card in zip(cols, cards):
-        col.markdown(card, unsafe_allow_html=True)
+    st.markdown('<div class="af-kpis">' + "".join(cards) + '</div>', unsafe_allow_html=True)
 
 
 def hub_cards(snap: LiveSnapshot, hub_filter: str) -> None:
@@ -161,21 +161,8 @@ def hub_cards(snap: LiveSnapshot, hub_filter: str) -> None:
     codes = [c for c in HUB_ORDER if hub_filter in ("ALL", c)]
     codes.sort(key=lambda c: -(advice.get(c, {}).get("congestion_score") or 0))
     for code in codes:
-        a = advice.get(code, {})
-        k = kpis.get(code, {})
-        w = weather.get(code, {})
-        tier = a.get("tier", "NORMAL")
-        color = TIER_COLORS.get(tier, BLUE)
         st.markdown(
-            f'<div class="af-hub" style="border-left-color:{color}">'
-            f'<div class="af-hub-top"><span class="af-hub-code">{code}</span>'
-            f'<span class="af-hub-score" style="color:{color}">{a.get("congestion_score", "–")}</span></div>'
-            f'{tier_badge(tier)}'
-            f'<div class="af-hub-meta">live: {fmt_int(k.get("active_aircraft_80km"))} in 80 km · '
-            f'{fmt_int(k.get("holding_count"))} holding</div>'
-            f'<div class="af-hub-meta">wx: gust {fmt_num(w.get("wind_gusts_kmh"), 0, " km/h")} · '
-            f'rain {fmt_num(w.get("precipitation_mm"), 1, " mm")} · vis {fmt_num(w["visibility_m"] / 1000 if w.get("visibility_m") is not None else None, 1, " km")}'
-            f' · idx {fmt_num(w.get("weather_severity_idx"), 2)}</div></div>',
+            hub_card(code, advice.get(code, {}), kpis.get(code, {}), weather.get(code, {})),
             unsafe_allow_html=True,
         )
 
@@ -220,7 +207,12 @@ with st.sidebar:
 st.session_state.setdefault("lookup_icao", "")
 run_every = interval if auto else None
 
-header(load_live())
+@st.fragment(run_every=run_every)
+def header_view() -> None:
+    header(load_live())
+
+
+header_view()
 
 tabs = st.tabs(["Live 3D Airspace Radar", "Anomaly Feed & Aircraft Lookup", "Prescriptive Runway Advisor",
                 "Pipeline Health & Benchmarks"])
@@ -234,7 +226,7 @@ def radar_view() -> None:
         st.warning("The speed layer has not written Gold snapshots yet. Start the stack with the "
                    "spark-streaming override and a producer (see README).")
     kpi_strip(snap, hub_filter)
-    left, right = st.columns([4.2, 1])
+    left, right = st.columns([3, 1])
     with left:
         trail = None
         icao = st.session_state.get("lookup_icao", "")
